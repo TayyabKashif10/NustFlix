@@ -1,0 +1,14 @@
+{
+  "name": "nustflix",
+  "version": "1.0.0",
+  "description": "Express.js logging service backed by PostgreSQL",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.11.5"
+  }
+}
