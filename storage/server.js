@@ -28,7 +28,7 @@ app.get("/setup", async (req, res) => {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS videos (
         video_id SERIAL PRIMARY KEY,
-        uuid TEXT NOT NULL UNIQUE,
+        uuid TEXT NOT NULL,
         video_name TEXT NOT NULL,
         size_in_bytes BIGINT NOT NULL,
         gcs_object_name TEXT NOT NULL,
@@ -56,16 +56,24 @@ app.post("/upload", async (req, res) => {
     return res.status(400).json({ error: "invalid payload" });
   }
 
-  const objectName = `${uuid}.mp4`;
-
   try {
+    // Insert video metadata first to get video_id
     const result = await pool.query(
       `
       INSERT INTO videos (uuid, video_name, size_in_bytes, gcs_object_name, search_vector)
-      VALUES ($1, $2, $3, $4, to_tsvector('english', $2))
+      VALUES ($1, $2, $3, '', to_tsvector('english', $2))
       RETURNING video_id
       `,
-      [uuid, video_name, size_in_bytes, objectName]
+      [uuid, video_name, size_in_bytes]
+    );
+
+    const video_id = result.rows[0].video_id;
+    const objectName = `${video_id}.mp4`;
+
+    // Update the row with the GCS object name
+    await pool.query(
+      `UPDATE videos SET gcs_object_name = $1 WHERE video_id = $2`,
+      [objectName, video_id]
     );
 
     const file = bucket.file(objectName);
@@ -78,7 +86,7 @@ app.post("/upload", async (req, res) => {
     });
 
     res.json({
-      video_id: result.rows[0].video_id,
+      video_id,
       upload_url: signedUrl,
     });
   } catch (err) {
@@ -149,21 +157,41 @@ app.post("/delete_videos", async (req, res) => {
 
 /* ------------------ /browse_video ------------------ */
 app.get("/browse_video", async (req, res) => {
-  const { user_query } = req.query;
+  const { user_query, uuid } = req.query;
+
+  if (!uuid) return res.status(400).json({ error: "uuid required" });
 
   try {
-    const result = await pool.query(
+    // Search restricted to the user's videos
+    const searchResult = await pool.query(
       `
       SELECT video_name, video_id, size_in_bytes
       FROM videos
-      WHERE search_vector @@ plainto_tsquery('english', $1)
+      WHERE uuid = $2
+        AND search_vector @@ plainto_tsquery('english', $1)
       ORDER BY ts_rank(search_vector, plainto_tsquery('english', $1)) DESC
       LIMIT 20
       `,
-      [user_query]
+      [user_query, uuid]
     );
 
-    res.json(result.rows);
+    if (searchResult.rowCount > 0) {
+      return res.json(searchResult.rows);
+    }
+
+    // Fallback: return all videos for the user
+    const allVideos = await pool.query(
+      `
+      SELECT video_name, video_id, size_in_bytes
+      FROM videos
+      WHERE uuid = $1
+      ORDER BY video_id DESC
+      LIMIT 20
+      `,
+      [uuid]
+    );
+
+    res.json(allVideos.rows);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "search failed" });
