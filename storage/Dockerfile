@@ -8,6 +8,10 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm install --omit=dev
 
+# COPY key.json
+COPY key.json ./secrets/key.json
+
+
 # Copy application code
 COPY server.js ./
 
