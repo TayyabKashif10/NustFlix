@@ -11,7 +11,7 @@ RUN npm install --omit=dev
 # Copy application code
 COPY server.js ./
 
-# App runs on 8080 inside the container
+# App runs on 3000 inside the container
 EXPOSE 3000
 
 # Run as non-root for security
