@@ -154,7 +154,7 @@ app.get("/browse_video", async (req, res) => {
   try {
     const result = await pool.query(
       `
-      SELECT video_id, size_in_bytes
+      SELECT video_name, video_id, size_in_bytes
       FROM videos
       WHERE search_vector @@ plainto_tsquery('english', $1)
       ORDER BY ts_rank(search_vector, plainto_tsquery('english', $1)) DESC
