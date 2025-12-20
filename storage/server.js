@@ -23,7 +23,7 @@ const storage = new Storage({
 const bucket = storage.bucket(process.env.GCP_BUCKET_NAME);
 
 /* ------------------ /setup ------------------ */
-app.post("/setup", async (req, res) => {
+app.get("/setup", async (req, res) => {
   try {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS videos (
