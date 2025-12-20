@@ -9,9 +9,6 @@ RUN npm install --omit=dev
 RUN mkdir -p /app/secrets \
  && chown -R node:node /app/secrets
 
-# Copy key with correct ownership
-COPY --chown=node:node key.json /app/secrets/key.json
-
 COPY server.js ./
 
 EXPOSE 3000
